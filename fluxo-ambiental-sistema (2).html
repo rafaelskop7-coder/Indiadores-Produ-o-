@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fluxo Ambiental · Sistema de Gestão de Produção</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:#0d1117; --surface:#161b22; --surface2:#1c2330; --surface3:#21273a;
+    --border:#30363d; --border2:#3d4450;
+    --teal:#00d4aa; --teal-dim:#00a882; --teal-glow:rgba(0,212,170,.18);
+    --blue:#3b82f6; --amber:#f59e0b; --red:#ef4444; --green:#22c55e; --purple:#a855f7;
+    --text:#e6edf3; --text-2:#8b949e; --text-3:#6e7681;
+    --radius:10px; --radius-lg:16px; --shadow:0 4px 24px rgba(0,0,0,.45);
+    --font:'Inter','Segoe UI',system-ui,sans-serif; --mono:'JetBrains Mono','Fira Code',monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+  a{color:inherit;text-decoration:none} button{cursor:pointer;font-family:inherit;border:none}
+  input,select,textarea{font-family:inherit}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:var(--bg)}
+  ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+  /* SIDEBAR */
+  #sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:200;transition:transform .3s ease}
+  .sidebar-logo{padding:24px 20px 20px;border-bottom:1px solid var(--border)}
+  .sidebar-logo .brand{font-size:17px;font-weight:700;color:var(--teal);letter-spacing:-.3px;line-height:1.1}
+  .sidebar-logo .sub{font-size:10px;color:var(--text-3);letter-spacing:1.5px;text-transform:uppercase;margin-top:3px}
+  .sidebar-nav{flex:1;overflow-y:auto;padding:12px 0}
+  .nav-section-label{font-size:10px;font-weight:600;color:var(--text-3);letter-spacing:1.2px;text-transform:uppercase;padding:16px 20px 6px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 20px;font-size:13.5px;font-weight:500;color:var(--text-2);transition:all .15s;cursor:pointer;border-left:3px solid transparent}
+  .nav-item:hover{background:var(--surface2);color:var(--text)}
+  .nav-item.active{background:var(--teal-glow);color:var(--teal);border-left-color:var(--teal)}
+  .nav-item .icon{font-size:16px;width:20px;flex-shrink:0}
+  .nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px}
+  .sidebar-footer{padding:16px 20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--blue));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#000;flex-shrink:0}
+  .user-info .name{font-size:12.5px;font-weight:600}
+  .user-info .role{font-size:10.5px;color:var(--text-3)}
+
+  /* MAIN */
+  #main{margin-left:240px;min-height:100vh;display:flex;flex-direction:column}
+
+  /* TOPBAR */
+  #topbar{position:sticky;top:0;z-index:100;background:rgba(13,17,23,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;gap:16px}
+  .topbar-title{font-size:15px;font-weight:600;flex:1}
+  .topbar-title span{color:var(--text-3);font-weight:400}
+  .search-box{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;width:220px;transition:border-color .2s}
+  .search-box:focus-within{border-color:var(--teal)}
+  .search-box input{background:none;border:none;outline:none;color:var(--text);font-size:13px;width:100%}
+  .search-box input::placeholder{color:var(--text-3)}
+  .topbar-btn{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:7px 14px;font-size:12.5px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px;transition:all .15s}
+  .topbar-btn:hover{border-color:var(--teal);color:var(--teal)}
+  .topbar-btn.primary{background:var(--teal);border-color:var(--teal);color:#000}
+  .topbar-btn.primary:hover{background:var(--teal-dim);border-color:var(--teal-dim)}
+  .hamburger{display:none;background:none;border:none;color:var(--text);font-size:20px;cursor:pointer;padding:4px}
+
+  /* PAGE */
+  .page{display:none;padding:28px;flex:1}
+  .page.active{display:block}
+
+  /* GRID */
+  .grid{display:grid;gap:16px}
+  .grid-4{grid-template-columns:repeat(4,1fr)}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  .grid-2{grid-template-columns:repeat(2,1fr)}
+
+  /* CARD */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;position:relative;overflow:hidden}
+  .card-title{font-size:11px;font-weight:600;color:var(--text-3);letter-spacing:1px;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+
+  /* KPI */
+  .kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;position:relative;overflow:hidden;transition:border-color .2s,transform .15s}
+  .kpi-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+  .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent,var(--teal))}
+  .kpi-card .kpi-label{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-3);margin-bottom:10px}
+  .kpi-card .kpi-value{font-size:32px;font-weight:800;line-height:1;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-1px}
+  .kpi-card .kpi-sub{font-size:12px;color:var(--text-3);margin-top:6px;display:flex;align-items:center;gap:4px}
+  .kpi-icon{position:absolute;top:16px;right:16px;font-size:28px;opacity:.2}
+  .up{color:var(--green)} .down{color:var(--red)}
+
+  /* PROGRESS */
+  .prog-wrap{margin:6px 0 2px}
+  .prog-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-bottom:5px}
+  .prog-track{height:7px;background:var(--surface3);border-radius:10px;overflow:hidden}
+  .prog-bar{height:100%;border-radius:10px;background:linear-gradient(90deg,var(--teal),#00f5c4);transition:width .6s ease;position:relative}
+  .prog-bar.warn{background:linear-gradient(90deg,var(--amber),#fcd34d)}
+  .prog-bar.danger{background:linear-gradient(90deg,var(--red),#f87171)}
+  .prog-bar.blue{background:linear-gradient(90deg,var(--blue),#60a5fa)}
+
+  /* SEMAPHORE */
+  .semaphore{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px}
+  .sem-green{background:rgba(34,197,94,.12);color:var(--green)}
+  .sem-yellow{background:rgba(245,158,11,.12);color:var(--amber)}
+  .sem-red{background:rgba(239,68,68,.12);color:var(--red)}
+  .sem-blue{background:rgba(59,130,246,.12);color:var(--blue)}
+  .sem-purple{background:rgba(168,85,247,.12);color:var(--purple)}
+  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .dot-green{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .dot-yellow{background:var(--amber);box-shadow:0 0 6px var(--amber)}
+  .dot-red{background:var(--red);box-shadow:0 0 6px var(--red)}
+  .dot-blue{background:var(--blue)}
+  .dot-teal{background:var(--teal);box-shadow:0 0 6px var(--teal)}
+
+  /* PAGE HEADER */
+  .page-header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px;gap:16px;flex-wrap:wrap}
+  .page-title{font-size:22px;font-weight:700;letter-spacing:-.4px}
+  .page-subtitle{font-size:13px;color:var(--text-3);margin-top:4px}
+
+  /* PROJ CARD */
+  .proj-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+  .proj-card:hover{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal-glow),var(--shadow)}
+  .proj-card::before{content:'';position:absolute;top:0;left:0;bottom:0;width:4px;background:var(--status-color,var(--teal))}
+  .proj-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;padding-left:10px}
+  .proj-card-title{font-size:14px;font-weight:700;line-height:1.3}
+  .proj-card-client{font-size:11.5px;color:var(--text-3);margin-top:2px}
+  .proj-card-meta{display:flex;gap:14px;padding-left:10px;margin-top:10px;flex-wrap:wrap}
+  .meta-item{font-size:11.5px;color:var(--text-3)}
+  .meta-item strong{color:var(--text-2);font-weight:600}
+
+  /* DETAIL */
+  .detail-section{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+  .detail-section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);margin-bottom:8px}
+  .detail-section-text{font-size:12.5px;color:var(--text-2);line-height:1.6}
+  .tag-item{display:inline-block;background:var(--surface3);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:11px;color:var(--text-2);margin:2px 3px 2px 0}
+
+  /* TABLE */
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{text-align:left;padding:10px 14px;font-size:10.5px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--text-3);border-bottom:1px solid var(--border);white-space:nowrap}
+  tbody tr{border-bottom:1px solid var(--border);transition:background .1s;cursor:pointer}
+  tbody tr:hover{background:var(--surface2)}
+  tbody td{padding:11px 14px;color:var(--text-2);vertical-align:middle}
+  tbody td:first-child{color:var(--text);font-weight:500}
+
+  /* KANBAN */
+  .kanban-board{display:flex;gap:14px;overflow-x:auto;padding-bottom:16px}
+  .kanban-col{min-width:210px;flex:0 0 210px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px;min-height:300px}
+  .kanban-col-header{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  .kanban-count{background:var(--surface3);color:var(--text-3);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px}
+  .kanban-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;cursor:grab;transition:all .15s;font-size:12.5px}
+  .kanban-item:hover{border-color:var(--teal);transform:translateY(-1px);box-shadow:var(--shadow)}
+  .kanban-item:active{cursor:grabbing}
+  .kanban-item-title{font-weight:600;color:var(--text);margin-bottom:5px;line-height:1.3}
+  .kanban-item-meta{font-size:11px;color:var(--text-3)}
+  .kanban-col.drag-over{border-color:var(--teal);background:var(--teal-glow)}
+
+  /* TABS */
+  .tab-bar{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:20px}
+  .tab-btn{background:none;border:none;padding:10px 16px;font-size:13px;font-weight:500;color:var(--text-3);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;transition:all .15s}
+  .tab-btn:hover{color:var(--text)}
+  .tab-btn.active{color:var(--teal);border-bottom-color:var(--teal)}
+  .tab-content{display:none}
+  .tab-content.active{display:block}
+
+  /* MODAL */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;align-items:center;justify-content:center;padding:20px}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:700px;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow)}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1}
+  .modal-header h2{font-size:16px;font-weight:700}
+  .modal-close{background:none;border:none;color:var(--text-3);font-size:20px;cursor:pointer;line-height:1;padding:4px;border-radius:6px}
+  .modal-close:hover{background:var(--surface2);color:var(--text)}
+  .modal-body{padding:24px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .form-group{display:flex;flex-direction:column;gap:6px}
+  .form-group.full{grid-column:1/-1}
+  .form-group label{font-size:12px;font-weight:600;color:var(--text-2)}
+  .form-control{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;color:var(--text);font-size:13px;transition:border-color .2s;width:100%}
+  .form-control:focus{outline:none;border-color:var(--teal)}
+  .form-control option{background:var(--surface2)}
+  .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+
+  /* ALERT */
+  .alert-item{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;font-size:13px;transition:background .15s}
+  .alert-item:hover{background:var(--surface3)}
+  .alert-icon{font-size:18px;flex-shrink:0;margin-top:1px}
+  .alert-text{flex:1}
+  .alert-title{font-weight:600;color:var(--text)}
+  .alert-sub{color:var(--text-3);font-size:12px;margin-top:2px}
+  .alert-time{font-size:11px;color:var(--text-3);white-space:nowrap}
+
+  /* RANK */
+  .rank-item{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+  .rank-item:last-child{border-bottom:none}
+  .rank-num{font-size:11px;font-weight:700;color:var(--text-3);width:20px;flex-shrink:0}
+  .rank-info{flex:1;min-width:0}
+  .rank-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank-sub{font-size:10px;color:var(--text-3)}
+  .rank-pct{font-size:12px;font-weight:700;flex-shrink:0}
+
+  /* BREADCRUMB */
+  .breadcrumb{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-3);margin-bottom:20px}
+  .breadcrumb span{color:var(--text-2);font-weight:500}
+  .breadcrumb .sep{color:var(--text-3)}
+
+  /* DOC ITEM */
+  .doc-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;font-size:13px;transition:background .15s;cursor:pointer}
+  .doc-item:hover{border-color:var(--border2);background:var(--surface3)}
+  .doc-icon{font-size:22px}
+  .doc-meta{flex:1}
+  .doc-name{font-weight:600;color:var(--text)}
+  .doc-info{font-size:11.5px;color:var(--text-3);margin-top:2px}
+  .doc-date{font-size:11.5px;color:var(--text-3);white-space:nowrap}
+
+  /* WEEK */
+  .week-header,.week-item{display:grid;grid-template-columns:2fr 1fr 90px 90px 70px 70px 110px;gap:8px;align-items:center;padding:9px 14px;font-size:12.5px}
+  .week-header{background:var(--surface3);border:1px solid var(--border2);border-radius:var(--radius);margin-bottom:4px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-3)}
+  .week-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;transition:background .15s}
+  .week-item:hover{background:var(--surface3)}
+
+  /* MISC */
+  .divider{border:none;border-top:1px solid var(--border);margin:20px 0}
+  .mt-8{margin-top:8px} .mt-16{margin-top:16px} .mt-24{margin-top:24px}
+  .mb-16{margin-bottom:16px} .mb-24{margin-bottom:24px}
+  .flex{display:flex} .gap-8{gap:8px} .gap-12{gap:12px} .flex-1{flex:1}
+  .text-teal{color:var(--teal)} .text-green{color:var(--green)}
+  .text-amber{color:var(--amber)} .text-red{color:var(--red)}
+  .text-muted{color:var(--text-3)} .font-mono{font-family:var(--mono)}
+  .chip{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:var(--surface3);color:var(--text-3);border:1px solid var(--border)}
+
+  @keyframes slide-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .slide-in{animation:slide-in .25s ease}
+  @keyframes glow-pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,212,170,.3)}50%{box-shadow:0 0 0 6px rgba(0,212,170,0)}}
+  .glow-pulse{animation:glow-pulse 2s infinite}
+
+  @media(max-width:1200px){.grid-4{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:900px){
+    #sidebar{transform:translateX(-100%)} #sidebar.open{transform:translateX(0)}
+    #main{margin-left:0} .hamburger{display:block}
+    .grid-3,.grid-2{grid-template-columns:1fr} .form-grid{grid-template-columns:1fr}
+    .week-item,.week-header{grid-template-columns:1fr 1fr}
+  }
+  @media(max-width:600px){.grid-4{grid-template-columns:1fr}.page{padding:16px}}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <div class="brand">⬡ Fluxo Ambiental</div>
+    <div class="sub">Controle de Produção · 2025</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Principal</div>
+    <div class="nav-item active" onclick="goPage('dashboard')"><span class="icon">⬡</span> Dashboard Executivo</div>
+    <div class="nav-item" onclick="goPage('projetos')"><span class="icon">📁</span> Projetos</div>
+    <div class="nav-item" onclick="goPage('kanban')"><span class="icon">⬜</span> Kanban Produção</div>
+    <div class="nav-item" onclick="goPage('planejamento')"><span class="icon">📅</span> Planejamento Semanal</div>
+    <div class="nav-section-label">Análise</div>
+    <div class="nav-item" onclick="goPage('kpis')"><span class="icon">📊</span> KPIs e Indicadores</div>
+    <div class="nav-item" onclick="goPage('curvas')"><span class="icon">📈</span> Curva S / Avanço</div>
+    <div class="nav-section-label">Controle</div>
+    <div class="nav-item" onclick="goPage('documentos')"><span class="icon">📎</span> Documentos</div>
+    <div class="nav-item" onclick="goPage('alertas')"><span class="icon">🔔</span> Alertas <span class="nav-badge">3</span></div>
+    <div class="nav-item" onclick="goPage('relatorios')"><span class="icon">📄</span> Relatórios</div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="avatar">RA</div>
+    <div class="user-info">
+      <div class="name">Rafael Andrade</div>
+      <div class="role">Gerente de Produção</div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div id="main">
+  <header id="topbar">
+    <button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+    <div class="topbar-title" id="topbar-title">Dashboard Executivo <span>/ Fluxo Ambiental</span></div>
+    <div class="search-box"><span>🔍</span><input type="text" placeholder="Buscar projeto..."></div>
+    <button class="topbar-btn" onclick="goPage('alertas')">🔔</button>
+    <button class="topbar-btn" onclick="openModal('modal-novo-projeto')">＋ Novo Projeto</button>
+    <button class="topbar-btn primary" onclick="goPage('relatorios')">⬇ Relatório</button>
+  </header>
+
+  <!-- ========== DASHBOARD ========== -->
+  <div class="page active slide-in" id="page-dashboard">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Dashboard Executivo</div>
+        <div class="page-subtitle">Controle de Produção Fluxo Ambiental — dados atualizados da planilha</div>
+      </div>
+      <div class="flex gap-8">
+        <button class="topbar-btn" onclick="location.reload()">⟳ Atualizar</button>
+      </div>
+    </div>
+
+    <!-- KPIs principais da planilha -->
+    <div class="grid grid-4 mb-16">
+      <div class="kpi-card" style="--accent:var(--teal)">
+        <div class="kpi-icon">📁</div>
+        <div class="kpi-label">Total de Projetos</div>
+        <div class="kpi-value">6</div>
+        <div class="kpi-sub">em acompanhamento ativo</div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--green)">
+        <div class="kpi-icon">✅</div>
+        <div class="kpi-label">Média Concluído</div>
+        <div class="kpi-value">48<span style="font-size:18px">%</span></div>
+        <div class="kpi-sub">avanço físico médio real</div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--amber)">
+        <div class="kpi-icon">⚙️</div>
+        <div class="kpi-label">Média Em Andamento</div>
+        <div class="kpi-value">12<span style="font-size:18px">%</span></div>
+        <div class="kpi-sub">em produção agora</div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--red)">
+        <div class="kpi-icon">⏳</div>
+        <div class="kpi-label">Média Pendente</div>
+        <div class="kpi-value">40<span style="font-size:18px">%</span></div>
+        <div class="kpi-sub">a produzir nos projetos</div>
+      </div>
+    </div>
+
+    <!-- Gráfico de progresso + semáforo de projetos -->
+    <div class="grid grid-2 mb-16">
+      <div class="card">
+        <div class="card-title">Progresso por Projeto <span style="color:var(--teal)">Planilha Real</span></div>
+        <div style="height:240px"><canvas id="chartProgresso"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Distribuição do Status Geral</div>
+        <div style="height:240px"><canvas id="chartDistribuicao"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Semáforo de projetos -->
+    <div class="card mb-16">
+      <div class="card-title">🚦 Semáforo de Projetos — Status em Tempo Real</div>
+      <div id="semaforo-strip"></div>
+    </div>
+
+    <!-- Alertas rápidos -->
+    <div class="card">
+      <div class="card-title">⚠ Alertas Recentes
+        <a style="color:var(--teal);font-size:11px;font-weight:400;cursor:pointer" onclick="goPage('alertas')">Ver todos →</a>
+      </div>
+      <div id="alertas-strip"></div>
+    </div>
+  </div>
+
+  <!-- ========== PROJETOS ========== -->
+  <div class="page slide-in" id="page-projetos">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Projetos em Produção</div>
+        <div class="page-subtitle">6 projetos — dados importados da planilha controle_producao.xlsx</div>
+      </div>
+      <button class="topbar-btn primary" onclick="openModal('modal-novo-projeto')">＋ Novo Projeto</button>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab(this,'tab-cards')">Cards</button>
+      <button class="tab-btn" onclick="switchTab(this,'tab-lista')">Lista</button>
+    </div>
+    <div class="tab-content active" id="tab-cards">
+      <div class="grid grid-2" id="projetos-grid"></div>
+    </div>
+    <div class="tab-content" id="tab-lista">
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Projeto</th>
+                <th>% Concluído</th>
+                <th>% Em Andamento</th>
+                <th>% Pendente</th>
+                <th>O que está em andamento</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="projetos-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== DETALHE PROJETO ========== -->
+  <div class="page slide-in" id="page-detalhe">
+    <div class="breadcrumb">
+      <span style="cursor:pointer;color:var(--teal)" onclick="goPage('projetos')">Projetos</span>
+      <span class="sep">/</span>
+      <span id="det-nome">—</span>
+    </div>
+    <div class="page-header" style="margin-bottom:16px">
+      <div>
+        <div class="page-title" id="det-title">—</div>
+        <div class="page-subtitle" id="det-sub">—</div>
+      </div>
+      <div id="det-sem"></div>
+    </div>
+    <div class="grid grid-3 mb-16">
+      <div class="kpi-card" style="--accent:var(--teal)">
+        <div class="kpi-label">Concluído</div>
+        <div class="kpi-value" id="det-concluido">—</div>
+        <div class="prog-wrap mt-8"><div class="prog-track"><div class="prog-bar" id="det-bar-c" style="width:0"></div></div></div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--amber)">
+        <div class="kpi-label">Em Andamento</div>
+        <div class="kpi-value" id="det-andamento">—</div>
+        <div class="prog-wrap mt-8"><div class="prog-track"><div class="prog-bar warn" id="det-bar-a" style="width:0"></div></div></div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--red)">
+        <div class="kpi-label">Pendente</div>
+        <div class="kpi-value" id="det-pendente">—</div>
+        <div class="prog-wrap mt-8"><div class="prog-track"><div class="prog-bar danger" id="det-bar-p" style="width:0"></div></div></div>
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-title">✅ O que foi Produzido</div>
+        <div id="det-feito" class="detail-section-text" style="font-size:12.5px;line-height:1.7;color:var(--text-2)">—</div>
+      </div>
+      <div>
+        <div class="card mb-16">
+          <div class="card-title">⚙️ Em Andamento na Produção</div>
+          <div id="det-andando" class="detail-section-text" style="font-size:12.5px;line-height:1.7;color:var(--text-2)">—</div>
+        </div>
+        <div class="card">
+          <div class="card-title">⏳ O que Falta Produzir</div>
+          <div id="det-falta" class="detail-section-text" style="font-size:12.5px;line-height:1.7;color:var(--text-2)">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== KANBAN ========== -->
+  <div class="page slide-in" id="page-kanban">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Kanban de Produção</div>
+        <div class="page-subtitle">Arraste atividades entre colunas para atualizar o status</div>
+      </div>
+      <button class="topbar-btn primary">＋ Nova Atividade</button>
+    </div>
+    <div class="kanban-board" id="kanban-board"></div>
+  </div>
+
+  <!-- ========== PLANEJAMENTO ========== -->
+  <div class="page slide-in" id="page-planejamento">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Planejamento Semanal</div>
+        <div class="page-subtitle">Semana atual — atividades de produção PRFV</div>
+      </div>
+      <button class="topbar-btn primary">＋ Adicionar Atividade</button>
+    </div>
+    <div class="card mb-16">
+      <div class="grid grid-4">
+        <div class="kpi-card" style="--accent:var(--teal);padding:14px"><div class="kpi-label">Planejadas</div><div class="kpi-value">18</div></div>
+        <div class="kpi-card" style="--accent:var(--green);padding:14px"><div class="kpi-label">Concluídas</div><div class="kpi-value">9</div></div>
+        <div class="kpi-card" style="--accent:var(--amber);padding:14px"><div class="kpi-label">Em Andamento</div><div class="kpi-value">5</div></div>
+        <div class="kpi-card" style="--accent:var(--red);padding:14px"><div class="kpi-label">Atrasadas</div><div class="kpi-value">4</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Atividades da Semana</div>
+      <div class="week-header">
+        <div>Atividade</div><div>Responsável</div><div>Dt. Plan.</div>
+        <div>Dt. Real</div><div>Qtd. Plan.</div><div>Qtd. Real</div><div>Status</div>
+      </div>
+      <div id="semana-list"></div>
+    </div>
+  </div>
+
+  <!-- ========== KPIs ========== -->
+  <div class="page slide-in" id="page-kpis">
+    <div class="page-header">
+      <div><div class="page-title">KPIs e Indicadores</div><div class="page-subtitle">Desempenho consolidado — dados reais da planilha</div></div>
+    </div>
+    <div class="grid grid-4 mb-16">
+      <div class="kpi-card" style="--accent:var(--teal)">
+        <div class="kpi-label">Avanço Físico Geral</div>
+        <div class="kpi-value">48%</div>
+        <div class="prog-wrap mt-8"><div class="prog-track"><div class="prog-bar" style="width:48%"></div></div></div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--amber)">
+        <div class="kpi-label">Em Produção Agora</div>
+        <div class="kpi-value">12%</div>
+        <div class="prog-wrap mt-8"><div class="prog-track"><div class="prog-bar warn" style="width:12%"></div></div></div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--red)">
+        <div class="kpi-label">Pendente</div>
+        <div class="kpi-value">40%</div>
+        <div class="prog-wrap mt-8"><div class="prog-track"><div class="prog-bar danger" style="width:40%"></div></div></div>
+      </div>
+      <div class="kpi-card" style="--accent:var(--green)">
+        <div class="kpi-label">Projetos Ativos</div>
+        <div class="kpi-value">6</div>
+        <div class="kpi-sub">em acompanhamento</div>
+      </div>
+    </div>
+    <div class="grid grid-2 mb-16">
+      <div class="card">
+        <div class="card-title">Avanço Individual por Projeto</div>
+        <div id="kpi-lista-proj"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Eficiência — Concluído x Andamento x Pendente</div>
+        <div style="height:230px"><canvas id="chartKpiStacked"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Ranking — Projetos Mais Avançados</div>
+      <div id="rank-proj"></div>
+    </div>
+  </div>
+
+  <!-- ========== CURVAS ========== -->
+  <div class="page slide-in" id="page-curvas">
+    <div class="page-header">
+      <div><div class="page-title">Curva S — Avanço Físico</div><div class="page-subtitle">Planejado vs Realizado por projeto</div></div>
+    </div>
+    <div class="card mb-16">
+      <div class="card-title">Distribuição do Progresso — Todos os Projetos</div>
+      <div style="height:300px"><canvas id="chartCurvaGeral"></canvas></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-title">Projetos com maior pendência</div>
+        <div style="height:220px"><canvas id="chartPendencia"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Projetos em andamento agora</div>
+        <div style="height:220px"><canvas id="chartAndamento"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== DOCUMENTOS ========== -->
+  <div class="page slide-in" id="page-documentos">
+    <div class="page-header">
+      <div><div class="page-title">Gestão Documental</div><div class="page-subtitle">Desenhos técnicos, procedimentos, certificados e relatórios</div></div>
+      <button class="topbar-btn primary">＋ Anexar Documento</button>
+    </div>
+    <div class="grid grid-3 mb-16">
+      <div class="kpi-card" style="--accent:var(--teal);padding:14px"><div class="kpi-label">Total de Documentos</div><div class="kpi-value">47</div></div>
+      <div class="kpi-card" style="--accent:var(--amber);padding:14px"><div class="kpi-label">Pendentes Aprovação</div><div class="kpi-value">8</div></div>
+      <div class="kpi-card" style="--accent:var(--green);padding:14px"><div class="kpi-label">Aprovados</div><div class="kpi-value">39</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Documentos Recentes</div>
+      <div id="docs-list"></div>
+    </div>
+  </div>
+
+  <!-- ========== ALERTAS ========== -->
+  <div class="page slide-in" id="page-alertas">
+    <div class="page-header">
+      <div><div class="page-title">Central de Alertas</div><div class="page-subtitle">Notificações automáticas do sistema de produção</div></div>
+      <button class="topbar-btn">✓ Marcar todos como lidos</button>
+    </div>
+    <div id="alertas-full"></div>
+  </div>
+
+  <!-- ========== RELATÓRIOS ========== -->
+  <div class="page slide-in" id="page-relatorios">
+    <div class="page-header">
+      <div><div class="page-title">Geração de Relatórios</div><div class="page-subtitle">Exportar dados da planilha em PDF e Excel</div></div>
+    </div>
+    <div class="grid grid-3">
+      <div class="card" style="text-align:center;padding:28px;cursor:pointer;transition:all .2s" onmouseenter="this.style.borderColor='var(--teal)'" onmouseleave="this.style.borderColor='var(--border)'">
+        <div style="font-size:40px;margin-bottom:12px">📊</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">Status dos Projetos</div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:16px">Visão consolidada de todos os 6 projetos</div>
+        <button class="topbar-btn" style="width:100%;justify-content:center" onclick="showToast('Gerando PDF...')">⬇ Exportar PDF</button>
+      </div>
+      <div class="card" style="text-align:center;padding:28px;cursor:pointer;transition:all .2s" onmouseenter="this.style.borderColor='var(--teal)'" onmouseleave="this.style.borderColor='var(--border)'">
+        <div style="font-size:40px;margin-bottom:12px">📋</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">Controle de Produção</div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:16px">Itens produzidos, em andamento e pendentes</div>
+        <button class="topbar-btn" style="width:100%;justify-content:center" onclick="showToast('Gerando Excel...')">⬇ Exportar Excel</button>
+      </div>
+      <div class="card" style="text-align:center;padding:28px;cursor:pointer;transition:all .2s" onmouseenter="this.style.borderColor='var(--teal)'" onmouseleave="this.style.borderColor='var(--border)'">
+        <div style="font-size:40px;margin-bottom:12px">📈</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">Curva S</div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:16px">Avanço físico acumulado por projeto</div>
+        <button class="topbar-btn" style="width:100%;justify-content:center" onclick="showToast('Gerando PDF...')">⬇ Exportar PDF</button>
+      </div>
+      <div class="card" style="text-align:center;padding:28px;cursor:pointer;transition:all .2s" onmouseenter="this.style.borderColor='var(--teal)'" onmouseleave="this.style.borderColor='var(--border)'">
+        <div style="font-size:40px;margin-bottom:12px">🎯</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">KPIs de Desempenho</div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:16px">Indicadores consolidados de produção</div>
+        <button class="topbar-btn" style="width:100%;justify-content:center" onclick="showToast('Gerando Excel...')">⬇ Exportar Excel</button>
+      </div>
+      <div class="card" style="text-align:center;padding:28px;cursor:pointer;transition:all .2s" onmouseenter="this.style.borderColor='var(--teal)'" onmouseleave="this.style.borderColor='var(--border)'">
+        <div style="font-size:40px;margin-bottom:12px">📸</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">Relatório Fotográfico</div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:16px">Evidências visuais por projeto</div>
+        <button class="topbar-btn" style="width:100%;justify-content:center" onclick="showToast('Gerando PDF...')">⬇ Exportar PDF</button>
+      </div>
+      <div class="card" style="text-align:center;padding:28px;cursor:pointer;transition:all .2s;border-color:var(--border2)" onmouseenter="this.style.borderColor='var(--teal)'" onmouseleave="this.style.borderColor='var(--border2)'">
+        <div style="font-size:40px;margin-bottom:12px">🔗</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">Integração Power BI</div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:16px">API REST pronta para conexão</div>
+        <div class="semaphore sem-green" style="font-size:11px;margin:0 auto"><span class="dot dot-green"></span>API disponível</div>
+      </div>
+    </div>
+  </div>
+</div><!-- /main -->
+
+<!-- MODAL NOVO PROJETO -->
+<div class="modal-overlay" id="modal-novo-projeto">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>＋ Novo Projeto</h2>
+      <button class="modal-close" onclick="closeModal('modal-novo-projeto')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Nome do Projeto *</label>
+          <input type="text" class="form-control" placeholder="Ex: ETE - GASLUB HC2 - 200">
+        </div>
+        <div class="form-group full">
+          <label>O que foi Produzido</label>
+          <textarea class="form-control" rows="3" placeholder="Liste os itens já concluídos..."></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Em Andamento na Produção</label>
+          <textarea class="form-control" rows="2" placeholder="Itens atualmente em produção..."></textarea>
+        </div>
+        <div class="form-group full">
+          <label>O que Falta Produzir</label>
+          <textarea class="form-control" rows="3" placeholder="Itens pendentes de produção..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>% Concluído</label>
+          <input type="number" class="form-control" min="0" max="100" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>% Em Andamento</label>
+          <input type="number" class="form-control" min="0" max="100" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>% Pendente</label>
+          <input type="number" class="form-control" min="0" max="100" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select class="form-control">
+            <option>Em Produção</option>
+            <option>Iniciando</option>
+            <option>Atrasado</option>
+            <option>Concluído</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="topbar-btn" onclick="closeModal('modal-novo-projeto')">Cancelar</button>
+      <button class="topbar-btn primary" onclick="closeModal('modal-novo-projeto');showToast('Projeto criado com sucesso!')">✓ Salvar Projeto</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DADOS REAIS — importados de controle_producao.xlsx
+============================================================ */
+const PROJETOS = [
+  {
+    id: 1,
+    nome: 'ETE - GASLUB HC2 - 120',
+    concluido: 0.85,
+    andamento: 0.03,
+    pendente: 0.12,
+    feito: 'Tanques; mãos francesas das caixas de Inox; caixa de inox; plataforma; fundos cônicos (decantador); fundos cônicos (adensador); Calha Parshall 2"; Bolsa drenante; Peneira hidrostática; Cesto da Peneira; Escada marinheiro; Casas de bombas dosadora; Casa bomba autoescorvante; Banquinho soprador; Chicanas; 1 escada marinheiro maior',
+    falta: 'Suporte das lamelas; caixa de barrilete da elevatória; Trilho e cesto da elevatória; Suporte das tubulações; 1 escada marinheiro menor; Casa do soprador; plataforma do soprador',
+    andando: 'Tampas do tanque pulmão; Tampas do tanque de contato',
+    sem: 'green', cor: '#22c55e'
+  },
+  {
+    id: 2,
+    nome: 'ETE - GASLUB HC2 - 60',
+    concluido: 0.85,
+    andamento: 0.03,
+    pendente: 0.12,
+    feito: 'Tanques; mãos francesas das caixas de Inox; caixa de inox; plataforma; fundos cônicos (decantador); fundos cônicos (adensador); Calha Parshall 2"; Bolsa drenante; Peneira hidrostática; Cesto da Peneira; Escada marinheiro; Casas de bombas dosadora; Casa bomba autoescorvante; Banquinho soprador; Chicanas; Plataforma; Escada marinheiro',
+    falta: 'Suporte das lamelas; caixa de barrilete da elevatória; Trilho e cesto da elevatória; Suporte das tubulações; casa do soprador; plataforma do soprador',
+    andando: 'Tampas do tanque pulmão; Tampas do tanque de contato',
+    sem: 'green', cor: '#22c55e'
+  },
+  {
+    id: 3,
+    nome: 'ETE - CIDADE LIMPA',
+    concluido: 0.20,
+    andamento: 0.05,
+    pendente: 0.75,
+    feito: '1 Caixa de distribuição; 3 Chicanas; 4 Divisórias do charuto; 4 Calotas; 1 Calha Parshall 2"',
+    falta: '4 Fundos Cônicos (Decantador); 1 Tanque de Contato; 1 Peneira Hidrostática; 1 Cesto da Peneira; 1 Escada Marinheiro; 8 Apoios (Berços); 4 Cestos Inox; 8 Tampas Charuto; 1 Tampa TC; 1 Tampa Poço de Lodo; 2 Banquinhos Bomba Autoescorvante; Suporte Plataformas; 1 Poço de Lodo; 2 Charutos; 3 Casas de Bomba Dosadora; 2 Casas do Soprador; 2 Escadas; 2 Plataformas dos Charutos; 1 Plataforma entre Charutos; 2 Plataformas entre UASBs; 4 Mãos Francesas das Caixas Inox; 2 Vigas em U para Plataformas; 2 Suportes das Lamelas; Suportes das Tubulações',
+    andando: 'Peneira Hidrostática',
+    sem: 'red', cor: '#ef4444'
+  },
+  {
+    id: 4,
+    nome: 'ETE - ACCIONA UBIRATÃ',
+    concluido: 0.30,
+    andamento: 0.00,
+    pendente: 0.70,
+    feito: '1 tanque Floculador pronto; 2 tanques floculadores concluídos (calhas coletoras e reforços internos)',
+    falta: 'Instalação hidráulica; demais itens do escopo completo da ETE',
+    andando: 'Aguardando definição e fornecimento da hidráulica para prosseguir',
+    sem: 'yellow', cor: '#f59e0b'
+  },
+  {
+    id: 5,
+    nome: 'ETE - CD CARONE',
+    concluido: 0.00,
+    andamento: 0.10,
+    pendente: 0.90,
+    feito: '—',
+    falta: 'Escopo completo da ETE a produzir',
+    andando: 'Bolsa Drenante',
+    sem: 'yellow', cor: '#f59e0b'
+  },
+  {
+    id: 6,
+    nome: 'ETE - HEVV / ENVIX',
+    concluido: 0.55,
+    andamento: 0.15,
+    pendente: 0.30,
+    feito: 'Produção dos 3 RAN + 1 FAN e caixa de entrada',
+    falta: 'Demais itens do escopo da ETE',
+    andando: 'Montagem e acabamento dos RANs e FAN',
+    sem: 'green', cor: '#22c55e'
+  }
+];
+
+const KANBAN_COLS = [
+  {id:'planejado',   label:'Planejado',           color:'#8b949e'},
+  {id:'liberado',    label:'Lib. p/ Produção',    color:'#3b82f6'},
+  {id:'producao',    label:'Em Produção',         color:'#f59e0b'},
+  {id:'inspecao',    label:'Ag. Inspeção',        color:'#a855f7'},
+  {id:'aprovado',    label:'Aprovado',            color:'#00d4aa'},
+  {id:'finalizado',  label:'Finalizado',          color:'#22c55e'},
+];
+
+const KANBAN_ITEMS = [
+  {id:1,col:'finalizado', title:'Tanques GASLUB HC2-120',       proj:'GASLUB HC2-120', resp:'Carlos M.', data:'Concluído'},
+  {id:2,col:'finalizado', title:'Caixa de Inox HC2-120',        proj:'GASLUB HC2-120', resp:'Carlos M.', data:'Concluído'},
+  {id:3,col:'finalizado', title:'Peneira Hidrostática HC2-120', proj:'GASLUB HC2-120', resp:'Carlos M.', data:'Concluído'},
+  {id:4,col:'producao',   title:'Tampas Tanque Pulmão HC2-120', proj:'GASLUB HC2-120', resp:'Rafael A.', data:'Esta semana'},
+  {id:5,col:'producao',   title:'Tampas Tanque Contato HC2-60', proj:'GASLUB HC2-60',  resp:'Rafael A.', data:'Esta semana'},
+  {id:6,col:'planejado',  title:'Suporte das Lamelas HC2-120',  proj:'GASLUB HC2-120', resp:'Carlos M.', data:'Próx. semana'},
+  {id:7,col:'planejado',  title:'Casa do Soprador HC2-60',      proj:'GASLUB HC2-60',  resp:'Carlos M.', data:'Próx. semana'},
+  {id:8,col:'producao',   title:'Peneira Hidrostática - Cidade Limpa', proj:'CIDADE LIMPA', resp:'Carlos M.', data:'Esta semana'},
+  {id:9,col:'liberado',   title:'Fundos Cônicos Decantador - CL', proj:'CIDADE LIMPA', resp:'Rafael A.', data:'Em 3 dias'},
+  {id:10,col:'inspecao',  title:'3 Tanques Floculadores prontos - Acciona', proj:'ACCIONA',   resp:'Carlos M.', data:'Ag. hidráulica'},
+  {id:11,col:'producao',  title:'3 RANs + 1 FAN - HEVV',       proj:'HEVV/ENVIX',    resp:'Carlos M.', data:'Esta semana'},
+  {id:12,col:'producao',  title:'Bolsa Drenante - CD Carone',   proj:'CD CARONE',     resp:'Rafael A.', data:'Esta semana'},
+  {id:13,col:'planejado', title:'Tanque de Contato - Cidade Limpa', proj:'CIDADE LIMPA', resp:'Carlos M.', data:'2 semanas'},
+  {id:14,col:'liberado',  title:'Caixa Entrada - HEVV',        proj:'HEVV/ENVIX',    resp:'Carlos M.', data:'Amanhã'},
+];
+
+const ALERTAS = [
+  {icon:'🔴', title:'ETE - CIDADE LIMPA — Produção crítica (20% concluído)', sub:'75% do escopo ainda pendente. Múltiplos itens estruturais sem início. Verificar programação com equipe.', time:'Hoje 08:15', nivel:'danger'},
+  {icon:'🟡', title:'ETE - ACCIONA UBIRATÃ — 30% concluído · Aguardando hidráulica', sub:'3 tanques floculadores concluídos. Produção paralisada aguardando definição e fornecimento da hidráulica.', time:'Hoje 07:30', nivel:'warn'},
+  {icon:'🟡', title:'ETE - CD CARONE — Apenas Bolsa Drenante em produção', sub:'Projeto em fase inicial. Nenhum item concluído. Verificar cronograma de entrega.', time:'Ontem 16:50', nivel:'warn'},
+  {icon:'🟢', title:'ETE - HEVV / ENVIX — Atualizado: 55% concluído', sub:'3 RAN + 1 FAN e caixa de entrada concluídos. Montagem e acabamento em andamento (15%). Pendente: 30%.', time:'Hoje 10:00', nivel:'ok'},
+  {icon:'🟢', title:'ETE - GASLUB HC2-120 — Marco atingido: 85% concluído', sub:'Principais componentes entregues. Pendente: suporte de lamelas, elevatória e casa do soprador.', time:'Ontem 09:00', nivel:'ok'},
+  {icon:'🟢', title:'ETE - GASLUB HC2-60 — Idem ao HC2-120 (85% concluído)', sub:'Mesmos componentes pendentes: suporte de lamelas, elevatória e casa do soprador.', time:'Seg 11:00', nivel:'ok'},
+];
+
+const SEMANA = [
+  {ativ:'Tampas Tanque Pulmão (HC2-120)',      resp:'Carlos M.', plan:'16/06', exec:'16/06', qPlan:2, qReal:2, status:'Concluída'},
+  {ativ:'Tampas Tanque Contato (HC2-60)',       resp:'Rafael A.', plan:'17/06', exec:'17/06', qPlan:2, qReal:2, status:'Concluída'},
+  {ativ:'Peneira Hidrostática (Cidade Limpa)',  resp:'Carlos M.', plan:'18/06', exec:'18/06', qPlan:1, qReal:1, status:'Em Andamento'},
+  {ativ:'Calhas Coletoras Floculador (Acciona)',resp:'Carlos M.', plan:'18/06', exec:'—',     qPlan:2, qReal:0, status:'Atrasada'},
+  {ativ:'RAN 1 — HEVV/ENVIX',                  resp:'Carlos M.', plan:'19/06', exec:'19/06', qPlan:1, qReal:1, status:'Em Andamento'},
+  {ativ:'RAN 2 e RAN 3 — HEVV/ENVIX',          resp:'Rafael A.', plan:'20/06', exec:'—',     qPlan:2, qReal:0, status:'Em Andamento'},
+  {ativ:'Bolsa Drenante — CD Carone',           resp:'Rafael A.', plan:'20/06', exec:'—',     qPlan:1, qReal:0, status:'Em Andamento'},
+  {ativ:'Fundos Cônicos Decantador (CL)',       resp:'Carlos M.', plan:'21/06', exec:'—',     qPlan:4, qReal:0, status:'Não Iniciada'},
+  {ativ:'Casa do Soprador HC2-120',             resp:'Carlos M.', plan:'22/06', exec:'—',     qPlan:1, qReal:0, status:'Atrasada'},
+  {ativ:'Suporte das Lamelas HC2-120',          resp:'Rafael A.', plan:'22/06', exec:'—',     qPlan:1, qReal:0, status:'Não Iniciada'},
+];
+
+const DOCS = [
+  {icon:'📐', nome:'DWG-GASLUB-120 — Layout Geral ETE HC2-120',         info:'Desenho Técnico · Rev. C · 12,4 MB',   data:'20/06/2025'},
+  {icon:'📐', nome:'DWG-GASLUB-60 — Layout Geral ETE HC2-60',           info:'Desenho Técnico · Rev. C · 11,8 MB',   data:'20/06/2025'},
+  {icon:'📋', nome:'PRC-001 — Procedimento Laminação PRFV',             info:'Procedimento · Rev. 4 · 1,5 MB',       data:'18/06/2025'},
+  {icon:'📸', nome:'Relatório Fotográfico — GASLUB HC2-120 (Junho)',    info:'Relatório · PDF · 22,1 MB',             data:'18/06/2025'},
+  {icon:'📸', nome:'Relatório Fotográfico — Cidade Limpa (Junho)',      info:'Relatório · PDF · 8,4 MB',              data:'16/06/2025'},
+  {icon:'🏅', nome:'Certificado Resina Epóxi — Lote 2506',             info:'Certificado · PDF · 0,9 MB',             data:'14/06/2025'},
+  {icon:'✅', nome:'Checklist Inspeção — Caixa de Inox HC2-120',       info:'Checklist · Excel · 0,4 MB',             data:'12/06/2025'},
+  {icon:'📄', nome:'RNC-003 — Não Conformidade Acciona (cor gel coat)', info:'Relatório · PDF · 0,6 MB',              data:'10/06/2025'},
+];
+
+/* ============================================================
+   UTILITÁRIOS
+============================================================ */
+const pct = v => Math.round(v * 100);
+const pctStr = v => pct(v) + '%';
+
+function semClass(s) { return s==='green'?'sem-green':s==='yellow'?'sem-yellow':'sem-red'; }
+function dotClass(s) { return s==='green'?'dot-green':s==='yellow'?'dot-yellow':'dot-red'; }
+function semLabel(s) { return s==='green'?'Dentro do prazo':s==='yellow'?'Atenção':'Atrasado / Crítico'; }
+function barClass(p) { return p.concluido>=0.7?'':p.concluido>=0.3?'warn':'danger'; }
+
+/* ============================================================
+   NAVEGAÇÃO
+============================================================ */
+function goPage(p) {
+  document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active'));
+  const pg = document.getElementById('page-'+p);
+  if(pg){pg.classList.add('active');pg.classList.add('slide-in');setTimeout(()=>pg.classList.remove('slide-in'),300);}
+  document.querySelectorAll('.nav-item').forEach(e=>{if(e.getAttribute('onclick')&&e.getAttribute('onclick').includes("'"+p+"'"))e.classList.add('active');});
+  const t={dashboard:'Dashboard Executivo',projetos:'Projetos',kanban:'Kanban de Produção',
+    planejamento:'Planejamento Semanal',kpis:'KPIs e Indicadores',curvas:'Curva S / Avanço',
+    documentos:'Documentos',alertas:'Alertas',relatorios:'Relatórios',detalhe:'Detalhes do Projeto'};
+  document.getElementById('topbar-title').innerHTML=(t[p]||p)+' <span>/ Fluxo Ambiental</span>';
+  if(p==='dashboard') setTimeout(initDashCharts,100);
+  if(p==='kpis') setTimeout(initKpiCharts,100);
+  if(p==='curvas') setTimeout(initCurvasCharts,100);
+}
+
+function switchTab(btn,id){
+  const bar=btn.closest('.tab-bar');const pg=btn.closest('.page,.modal');
+  bar.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  if(pg)pg.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  const tc=document.getElementById(id);if(tc)tc.classList.add('active');
+}
+
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+
+function showToast(msg){
+  const t=document.createElement('div');t.textContent=msg;
+  Object.assign(t.style,{position:'fixed',bottom:'24px',right:'24px',zIndex:'9999',
+    background:'var(--teal)',color:'#000',fontWeight:'700',
+    padding:'12px 20px',borderRadius:'var(--radius)',boxShadow:'var(--shadow)',fontSize:'13px'});
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2800);
+}
+
+/* ============================================================
+   RENDER
+============================================================ */
+function renderDashboard() {
+  // Semáforo
+  const el = document.getElementById('semaforo-strip');
+  if(!el) return;
+  el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">` +
+    PROJETOS.map(p => `
+      <div style="padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);border-left:4px solid ${p.cor}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+          <div style="font-size:13px;font-weight:700;line-height:1.3">${p.nome}</div>
+          <span class="semaphore ${semClass(p.sem)}" style="font-size:10px;flex-shrink:0;margin-left:8px">
+            <span class="dot ${dotClass(p.sem)}"></span>${semLabel(p.sem)}
+          </span>
+        </div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-3);margin-bottom:6px">
+          ${'█'.repeat(Math.round(p.concluido*20))}${'░'.repeat(20-Math.round(p.concluido*20))} ${pctStr(p.concluido)} Concluído
+        </div>
+        <div class="prog-track"><div class="prog-bar ${barClass(p)}" style="width:${pctStr(p.concluido)}"></div></div>
+        <div style="display:flex;gap:12px;margin-top:8px;font-size:11px">
+          <span style="color:var(--amber)">⚙ ${pctStr(p.andamento)} andamento</span>
+          <span style="color:var(--red)">⏳ ${pctStr(p.pendente)} pendente</span>
+        </div>
+      </div>
+    `).join('') + `</div>`;
+}
+
+function renderAlertasStrip() {
+  const strip = document.getElementById('alertas-strip');
+  const full  = document.getElementById('alertas-full');
+  const make = list => list.map(a=>`
+    <div class="alert-item">
+      <div class="alert-icon">${a.icon}</div>
+      <div class="alert-text">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-sub">${a.sub}</div>
+      </div>
+      <div class="alert-time">${a.time}</div>
+    </div>`).join('');
+  if(strip) strip.innerHTML = make(ALERTAS.slice(0,3));
+  if(full)  full.innerHTML  = make(ALERTAS);
+}
+
+function renderProjetosCards() {
+  const g = document.getElementById('projetos-grid');
+  if(!g) return;
+  g.innerHTML = PROJETOS.map(p => `
+    <div class="proj-card" style="--status-color:${p.cor}" onclick="showDetalhe(${p.id})">
+      <div class="proj-card-header">
+        <div>
+          <div class="proj-card-title">${p.nome}</div>
+          <div class="proj-card-client">Fluxo Ambiental — PRFV</div>
+        </div>
+        <span class="semaphore ${semClass(p.sem)}" style="font-size:10px;flex-shrink:0">
+          <span class="dot ${dotClass(p.sem)}"></span>${semLabel(p.sem)}
+        </span>
+      </div>
+      <div style="padding-left:10px">
+        <div class="prog-label">
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text-3)">${'█'.repeat(Math.round(p.concluido*20))}${'░'.repeat(20-Math.round(p.concluido*20))}</span>
+          <strong>${pctStr(p.concluido)}</strong>
+        </div>
+        <div class="prog-track"><div class="prog-bar ${barClass(p)}" style="width:${pctStr(p.concluido)}"></div></div>
+      </div>
+      <div class="proj-card-meta">
+        <div class="meta-item">✅ Concluído: <strong>${pctStr(p.concluido)}</strong></div>
+        <div class="meta-item">⚙️ Andamento: <strong>${pctStr(p.andamento)}</strong></div>
+        <div class="meta-item">⏳ Pendente: <strong>${pctStr(p.pendente)}</strong></div>
+      </div>
+      <div style="padding:10px 10px 0;font-size:11.5px;color:var(--text-3);border-top:1px solid var(--border);margin-top:10px">
+        <strong style="color:var(--amber)">Em andamento:</strong> ${p.andando.slice(0,80)}${p.andando.length>80?'…':''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderProjetosTbody() {
+  const tb = document.getElementById('projetos-tbody');
+  if(!tb) return;
+  tb.innerHTML = PROJETOS.map(p=>`
+    <tr onclick="showDetalhe(${p.id})">
+      <td>${p.nome}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="prog-track" style="flex:1;height:5px"><div class="prog-bar ${barClass(p)}" style="width:${pctStr(p.concluido)}"></div></div>
+          <span style="font-size:11px;font-weight:700;min-width:32px">${pctStr(p.concluido)}</span>
+        </div>
+      </td>
+      <td><span style="color:var(--amber);font-weight:600">${pctStr(p.andamento)}</span></td>
+      <td><span style="color:var(--red);font-weight:600">${pctStr(p.pendente)}</span></td>
+      <td style="max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.andando}</td>
+      <td><span class="semaphore ${semClass(p.sem)}" style="font-size:10px"><span class="dot ${dotClass(p.sem)}"></span>${semLabel(p.sem)}</span></td>
+    </tr>
+  `).join('');
+}
+
+function showDetalhe(id) {
+  const p = PROJETOS.find(x=>x.id===id);
+  if(!p) return;
+  document.getElementById('det-nome').textContent = p.nome;
+  document.getElementById('det-title').textContent = p.nome;
+  document.getElementById('det-sub').textContent = 'Fluxo Ambiental · Controle de Produção PRFV';
+  document.getElementById('det-sem').innerHTML = `<span class="semaphore ${semClass(p.sem)}"><span class="dot ${dotClass(p.sem)}"></span>${semLabel(p.sem)}</span>`;
+  document.getElementById('det-concluido').textContent = pctStr(p.concluido);
+  document.getElementById('det-andamento').textContent = pctStr(p.andamento);
+  document.getElementById('det-pendente').textContent  = pctStr(p.pendente);
+  document.getElementById('det-bar-c').style.width = pctStr(p.concluido);
+  document.getElementById('det-bar-a').style.width = pctStr(p.andamento);
+  document.getElementById('det-bar-p').style.width = pctStr(p.pendente);
+
+  const formatItens = txt => txt==='—'?'<span class="text-muted">Nenhum item registrado</span>':
+    txt.split(/[;,]/).map(s=>s.trim()).filter(Boolean).map(s=>`<span class="tag-item">• ${s}</span>`).join('');
+
+  document.getElementById('det-feito').innerHTML   = formatItens(p.feito);
+  document.getElementById('det-andando').innerHTML = formatItens(p.andando);
+  document.getElementById('det-falta').innerHTML   = formatItens(p.falta);
+  goPage('detalhe');
+}
+
+function renderKanban() {
+  const board = document.getElementById('kanban-board');
+  if(!board) return;
+  board.innerHTML = '';
+  KANBAN_COLS.forEach(col=>{
+    const items = KANBAN_ITEMS.filter(i=>i.col===col.id);
+    const div = document.createElement('div');
+    div.className='kanban-col'; div.dataset.col=col.id;
+    div.innerHTML=`
+      <div class="kanban-col-header">
+        <span style="color:${col.color}">${col.label}</span>
+        <span class="kanban-count">${items.length}</span>
+      </div>
+      ${items.map(it=>`
+        <div class="kanban-item" draggable="true" data-id="${it.id}"
+          ondragstart="dragStart(event)" ondragend="dragEnd(event)">
+          <div class="kanban-item-title">${it.title}</div>
+          <div class="kanban-item-meta">📍 ${it.proj} · 👤 ${it.resp} · 📅 ${it.data}</div>
+        </div>`).join('')}`;
+    div.addEventListener('dragover',e=>{e.preventDefault();div.classList.add('drag-over');});
+    div.addEventListener('dragleave',()=>div.classList.remove('drag-over'));
+    div.addEventListener('drop',e=>dropItem(e,col.id));
+    board.appendChild(div);
+  });
+}
+
+let draggedId=null;
+function dragStart(e){draggedId=+e.target.dataset.id;e.target.style.opacity='.4';}
+function dragEnd(e){e.target.style.opacity='1';}
+function dropItem(e,newCol){
+  e.preventDefault();
+  document.querySelectorAll('.kanban-col').forEach(c=>c.classList.remove('drag-over'));
+  const item=KANBAN_ITEMS.find(i=>i.id===draggedId);
+  if(item){item.col=newCol;renderKanban();showToast('Atividade movida!');}
+}
+
+function renderSemana() {
+  const el=document.getElementById('semana-list');if(!el)return;
+  const stMap={'Concluída':'sem-green','Em Andamento':'sem-yellow','Atrasada':'sem-red','Não Iniciada':'sem-blue','Reprogramada':'sem-purple'};
+  el.innerHTML=SEMANA.map(s=>`
+    <div class="week-item">
+      <div style="font-weight:600;color:var(--text)">${s.ativ}</div>
+      <div>${s.resp}</div>
+      <div>${s.plan}</div>
+      <div>${s.exec}</div>
+      <div class="font-mono">${s.qPlan}</div>
+      <div class="font-mono ${s.qReal<s.qPlan?'text-amber':''}">${s.qReal}</div>
+      <div><span class="semaphore ${stMap[s.status]||''}" style="font-size:10px">${s.status}</span></div>
+    </div>`).join('');
+}
+
+function renderDocs() {
+  const el=document.getElementById('docs-list');if(!el)return;
+  el.innerHTML=DOCS.map(d=>`
+    <div class="doc-item">
+      <span class="doc-icon">${d.icon}</span>
+      <div class="doc-meta">
+        <div class="doc-name">${d.nome}</div>
+        <div class="doc-info">${d.info}</div>
+      </div>
+      <div class="doc-date">${d.data}</div>
+      <button class="topbar-btn" style="font-size:11px;padding:4px 10px" onclick="showToast('Download iniciado...')">⬇</button>
+    </div>`).join('');
+}
+
+function renderKpiProjetos() {
+  const el=document.getElementById('kpi-lista-proj');if(!el)return;
+  el.innerHTML=PROJETOS.map(p=>`
+    <div style="margin-bottom:12px">
+      <div class="prog-label" style="margin-bottom:3px">
+        <span style="font-size:12.5px;font-weight:600">${p.nome}</span>
+        <span style="font-size:12px;font-weight:700;color:${p.cor}">${pctStr(p.concluido)}</span>
+      </div>
+      <div style="display:flex;gap:3px;height:7px;border-radius:10px;overflow:hidden">
+        <div style="width:${pctStr(p.concluido)};background:linear-gradient(90deg,var(--teal),#00f5c4);transition:width .6s"></div>
+        <div style="width:${pctStr(p.andamento)};background:linear-gradient(90deg,var(--amber),#fcd34d);transition:width .6s"></div>
+        <div style="flex:1;background:var(--surface3)"></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:4px;font-size:10.5px;color:var(--text-3)">
+        <span class="text-teal">✅ ${pctStr(p.concluido)}</span>
+        <span class="text-amber">⚙ ${pctStr(p.andamento)}</span>
+        <span class="text-red">⏳ ${pctStr(p.pendente)}</span>
+      </div>
+    </div>`).join('');
+
+  const rk=document.getElementById('rank-proj');if(!rk)return;
+  const sorted=[...PROJETOS].sort((a,b)=>b.concluido-a.concluido);
+  rk.innerHTML=sorted.map((p,i)=>`
+    <div class="rank-item">
+      <div class="rank-num">#${i+1}</div>
+      <div class="rank-info">
+        <div class="rank-name">${p.nome}</div>
+        <div class="rank-sub">Andamento: ${pctStr(p.andamento)} · Pendente: ${pctStr(p.pendente)}</div>
+      </div>
+      <span class="rank-pct" style="color:${p.cor}">${pctStr(p.concluido)}</span>
+    </div>`).join('');
+}
+
+/* ============================================================
+   CHARTS
+============================================================ */
+const CR={};
+function mkChart(id,cfg){
+  if(CR[id]){CR[id].destroy();delete CR[id];}
+  const el=document.getElementById(id);if(!el)return;
+  CR[id]=new Chart(el,cfg);
+}
+
+const LABELS = PROJETOS.map(p=>p.nome.replace('ETE - ',''));
+const CONCLUIDO = PROJETOS.map(p=>pct(p.concluido));
+const ANDAMENTO = PROJETOS.map(p=>pct(p.andamento));
+const PENDENTE  = PROJETOS.map(p=>pct(p.pendente));
+const CORES_BAR = PROJETOS.map(p=>p.cor+'bb');
+
+function initDashCharts(){
+  mkChart('chartProgresso',{
+    type:'bar',
+    data:{
+      labels:LABELS,
+      datasets:[
+        {label:'Concluído (%)',data:CONCLUIDO,backgroundColor:CORES_BAR,borderRadius:6,borderSkipped:false},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#6e7681',font:{size:10}},grid:{color:'#21273a'}},
+        y:{min:0,max:100,ticks:{color:'#6e7681',font:{size:10},callback:v=>v+'%'},grid:{color:'#21273a'}}
+      }}
+  });
+
+  mkChart('chartDistribuicao',{
+    type:'doughnut',
+    data:{
+      labels:['Concluído (48%)','Em Andamento (12%)','Pendente (40%)'],
+      datasets:[{
+        data:[48,12,40],
+        backgroundColor:['#00d4aa','#f59e0b','#ef4444'],
+        borderColor:'#161b22',borderWidth:3,hoverOffset:10
+      }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{color:'#8b949e',font:{size:11},padding:12}}}
+    }
+  });
+}
+
+function initKpiCharts(){
+  renderKpiProjetos();
+  mkChart('chartKpiStacked',{
+    type:'bar',
+    data:{
+      labels:LABELS,
+      datasets:[
+        {label:'Concluído',data:CONCLUIDO,backgroundColor:'rgba(0,212,170,.75)',borderRadius:4,borderSkipped:false},
+        {label:'Em Andamento',data:ANDAMENTO,backgroundColor:'rgba(245,158,11,.75)',borderRadius:0,borderSkipped:false},
+        {label:'Pendente',data:PENDENTE,backgroundColor:'rgba(239,68,68,.35)',borderRadius:4,borderSkipped:false},
+      ]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
+      scales:{
+        x:{stacked:true,max:100,ticks:{color:'#6e7681',font:{size:10},callback:v=>v+'%'},grid:{color:'#21273a'}},
+        y:{stacked:true,ticks:{color:'#8b949e',font:{size:10}},grid:{color:'#21273a'}}
+      }
+    }
+  });
+}
+
+function initCurvasCharts(){
+  mkChart('chartCurvaGeral',{
+    type:'bar',
+    data:{
+      labels:LABELS,
+      datasets:[
+        {label:'Concluído',data:CONCLUIDO,backgroundColor:'rgba(0,212,170,.7)',borderRadius:4,borderSkipped:false,stack:'s'},
+        {label:'Em Andamento',data:ANDAMENTO,backgroundColor:'rgba(245,158,11,.7)',borderRadius:0,borderSkipped:false,stack:'s'},
+        {label:'Pendente',data:PENDENTE,backgroundColor:'rgba(239,68,68,.3)',borderRadius:4,borderSkipped:false,stack:'s'},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
+      scales:{
+        x:{stacked:true,ticks:{color:'#6e7681',font:{size:10}},grid:{color:'#21273a'}},
+        y:{stacked:true,max:100,ticks:{color:'#6e7681',font:{size:10},callback:v=>v+'%'},grid:{color:'#21273a'}}
+      }}
+  });
+
+  mkChart('chartPendencia',{
+    type:'bar',
+    data:{labels:LABELS,
+      datasets:[{label:'% Pendente',data:PENDENTE,
+        backgroundColor:PENDENTE.map(v=>v>70?'rgba(239,68,68,.75)':v>40?'rgba(245,158,11,.75)':'rgba(34,197,94,.75)'),
+        borderRadius:6,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#6e7681',font:{size:9}},grid:{color:'#21273a'}},
+              y:{max:100,ticks:{color:'#6e7681',font:{size:10},callback:v=>v+'%'},grid:{color:'#21273a'}}}}
+  });
+
+  mkChart('chartAndamento',{
+    type:'bar',
+    data:{labels:LABELS,
+      datasets:[{label:'% Em Andamento',data:ANDAMENTO,backgroundColor:'rgba(245,158,11,.7)',borderRadius:6,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#6e7681',font:{size:9}},grid:{color:'#21273a'}},
+              y:{max:100,ticks:{color:'#6e7681',font:{size:10},callback:v=>v+'%'},grid:{color:'#21273a'}}}}
+  });
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+document.addEventListener('DOMContentLoaded',()=>{
+  renderDashboard();
+  renderAlertasStrip();
+  renderProjetosCards();
+  renderProjetosTbody();
+  renderKanban();
+  renderSemana();
+  renderDocs();
+  setTimeout(initDashCharts,150);
+});
+</script>
+</body>
+</html>
